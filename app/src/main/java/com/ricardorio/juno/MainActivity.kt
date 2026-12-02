@@ -15,7 +15,14 @@ import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
     companion object {
-        init { System.loadLibrary("cactus"); System.loadLibrary("juno_jni") }
+        var loadError: String? = null
+        init {
+            try {
+                System.loadLibrary("c++_shared")
+                System.loadLibrary("cactus")
+                System.loadLibrary("juno_jni")
+            } catch (t: Throwable) { loadError = t.stackTraceToString() }
+        }
         const val TOOLS_JSON = """[
           {"type":"function","function":{"name":"guardar_nota","description":"Guarda una nota en Descargas.","parameters":{"type":"object","properties":{"titulo":{"type":"string"},"contenido":{"type":"string"},"etiqueta":{"type":"string"}},"required":["titulo","contenido"]}}},
           {"type":"function","function":{"name":"leer_notas","description":"Lee las notas guardadas.","parameters":{"type":"object","properties":{"etiqueta":{"type":"string"},"limite":{"type":"integer"}},"required":[]}}},
@@ -38,27 +45,25 @@ class MainActivity : AppCompatActivity() {
         val titulo = TextView(this).apply { text = "Juno IA (Offline)"; textSize = 20f; setTextColor(Color.WHITE); layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
         val btnPerm = Button(this).apply { text = "Permisos"; setOnClickListener { pedirPermisos() } }
         top.addView(titulo); top.addView(btnPerm)
-
         scroll = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(-1, 0, 1f) }
         historial = TextView(this).apply { text = "Cargando motor Juno...\n"; textSize = 15f; setTextColor(Color.parseColor("#E0E0E0")); setPadding(8, 16, 8, 16) }
         scroll.addView(historial)
-
         val bottom = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         entrada = EditText(this).apply { hint = "Escribe una orden..."; setHintTextColor(Color.GRAY); setTextColor(Color.WHITE); layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
         btnEnviar = Button(this).apply { text = "Enviar"; isEnabled = false }
         bottom.addView(entrada); bottom.addView(btnEnviar)
-
         root.addView(top); root.addView(scroll); root.addView(bottom)
         setContentView(root)
 
+        loadError?.let { agregar("Error nativo", it); return }
+
         lifecycleScope.launch(Dispatchers.IO) {
-            val estado = nativeInit(assets, "Usa herramientas cuando pidan notas o archivos.", TOOLS_JSON)
+            val estado = try { nativeInit(assets, "Usa herramientas cuando pidan notas o archivos.", TOOLS_JSON) } catch (t: Throwable) { t.stackTraceToString() }
             withContext(Dispatchers.Main) {
                 agregar("Sistema", if (estado == "OK") "Motor listo (100 % sin internet)." else "Error: $estado")
                 btnEnviar.isEnabled = (estado == "OK")
             }
         }
-
         btnEnviar.setOnClickListener {
             val txt = entrada.text.toString().trim()
             if (txt.isEmpty()) return@setOnClickListener
