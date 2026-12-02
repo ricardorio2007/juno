@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(juno_jni)
+add_library(cactus SHARED IMPORTED)
+set_target_properties(cactus PROPERTIES IMPORTED_LOCATION ${CMAKE_SOURCE_DIR}/../jniLibs/${ANDROID_ABI}/libcactus.so)
+add_library(juno_jni SHARED cactus_jni.cpp)
+target_include_directories(juno_jni PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(juno_jni cactus android log)
